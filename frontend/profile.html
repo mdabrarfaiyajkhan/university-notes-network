@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusNotes | My Profile</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+
+  <div class="container page">
+    <div class="page-header">
+      <div>
+        <h1>My Profile</h1>
+        <p>Manage your personal information</p>
+      </div>
+    </div>
+
+    <div class="card" style="max-width: 640px;">
+      <div class="profile-header">
+        <div class="avatar" id="avatarInitials">--</div>
+        <div>
+          <h2 id="profileName" style="margin: 0 0 4px;">–</h2>
+          <span class="badge" id="roleBadge">–</span>
+        </div>
+      </div>
+
+      <div id="profileAlert"></div>
+
+      <form id="profileForm">
+        <div class="form-group">
+          <label for="name">Full Name</label>
+          <input type="text" id="name" required />
+        </div>
+        <div class="form-group">
+          <label for="email">Email (cannot be changed)</label>
+          <input type="email" id="email" disabled />
+        </div>
+        <div class="form-group">
+          <label for="department">Department</label>
+          <input type="text" id="department" required />
+        </div>
+
+        <div id="studentFields">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="studentId">Student ID</label>
+              <input type="text" id="studentId" />
+            </div>
+            <div class="form-group">
+              <label for="year">Year</label>
+              <select id="year">
+                <option value="1">1st Year</option>
+                <option value="2">2nd Year</option>
+                <option value="3">3rd Year</option>
+                <option value="4">4th Year</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="semester">Semester</label>
+            <select id="semester">
+              <option value="1">Semester 1</option>
+              <option value="2">Semester 2</option>
+              <option value="3">Semester 3</option>
+              <option value="4">Semester 4</option>
+              <option value="5">Semester 5</option>
+              <option value="6">Semester 6</option>
+              <option value="7">Semester 7</option>
+              <option value="8">Semester 8</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="teacherFields" class="hidden">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="teacherId">Teacher / Employee ID</label>
+              <input type="text" id="teacherId" />
+            </div>
+            <div class="form-group">
+              <label for="designation">Designation</label>
+              <input type="text" id="designation" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="bio">Bio</label>
+          <textarea id="bio" rows="3"></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="js/profile.js"></script>
+</body>
+</html>

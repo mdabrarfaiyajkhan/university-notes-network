@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusNotes | Browse Notes</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+
+  <div class="container page">
+    <div class="page-header">
+      <div>
+        <h1>Browse Notes</h1>
+        <p>Find notes shared by seniors and teachers across your university</p>
+      </div>
+      <button class="btn btn-primary" id="openUploadBtn">+ Share a Note</button>
+    </div>
+
+    <!-- Upload form (hidden until toggled) -->
+    <div class="card hidden" id="uploadCard" style="margin-bottom: 28px;">
+      <h2>Share a New Note</h2>
+      <div id="uploadAlert"></div>
+      <form id="uploadForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="title">Title</label>
+            <input type="text" id="title" required placeholder="e.g. Data Structures Midterm Notes" />
+          </div>
+          <div class="form-group">
+            <label for="subject">Subject</label>
+            <input type="text" id="subject" required placeholder="e.g. Data Structures" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="uploadDepartment">Department</label>
+            <input type="text" id="uploadDepartment" required placeholder="e.g. Computer Science" />
+          </div>
+          <div class="form-group">
+            <label for="uploadSemester">Semester</label>
+            <select id="uploadSemester">
+              <option value="1">Semester 1</option>
+              <option value="2">Semester 2</option>
+              <option value="3">Semester 3</option>
+              <option value="4">Semester 4</option>
+              <option value="5">Semester 5</option>
+              <option value="6">Semester 6</option>
+              <option value="7">Semester 7</option>
+              <option value="8">Semester 8</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="description">Description (optional)</label>
+          <textarea id="description" rows="2" placeholder="What topics does this cover?"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="file">File (PDF, DOC(X), PPT(X), TXT, JPG, PNG — max 20MB)</label>
+          <input type="file" id="file" required accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.jpg,.jpeg,.png" />
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button type="submit" class="btn btn-primary">Upload Note</button>
+          <button type="button" class="btn btn-outline" id="cancelUploadBtn">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="filters-bar">
+      <input type="text" id="searchInput" placeholder="Search by title, subject, keyword..." />
+      <select id="filterDepartment">
+        <option value="">All Departments</option>
+      </select>
+      <select id="filterSemester">
+        <option value="">All Semesters</option>
+        <option value="1">Semester 1</option>
+        <option value="2">Semester 2</option>
+        <option value="3">Semester 3</option>
+        <option value="4">Semester 4</option>
+        <option value="5">Semester 5</option>
+        <option value="6">Semester 6</option>
+        <option value="7">Semester 7</option>
+        <option value="8">Semester 8</option>
+      </select>
+      <button class="btn btn-outline" id="clearFiltersBtn">Clear</button>
+    </div>
+
+    <div class="notes-grid" id="notesGrid"></div>
+  </div>
+
+  <script type="module" src="js/notes.js"></script>
+</body>
+</html>

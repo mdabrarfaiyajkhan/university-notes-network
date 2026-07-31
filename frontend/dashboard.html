@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusNotes | Dashboard</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+
+  <div class="container page">
+    <div class="page-header">
+      <div>
+        <h1 id="welcomeHeading">Welcome 👋</h1>
+        <p id="welcomeSub"></p>
+      </div>
+      <a href="notes.html" class="btn btn-primary">+ Share a Note</a>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-value" id="statTotalNotes">–</div>
+        <div class="stat-label">Notes available in your department</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statMyNotes">–</div>
+        <div class="stat-label">Notes you've shared</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statDownloads">–</div>
+        <div class="stat-label">Total downloads on your notes</div>
+      </div>
+    </div>
+
+    <h2>Recently added notes</h2>
+    <div class="notes-grid" id="recentNotes"></div>
+  </div>
+
+  <script type="module" src="js/dashboard.js"></script>
+</body>
+</html>

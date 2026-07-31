@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusNotes | Sign Up</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+
+  <div class="auth-page">
+    <div class="card auth-card">
+      <h2>Create your account</h2>
+      <p class="auth-subtitle">Join your university's notes-sharing network</p>
+
+      <div id="alertBox"></div>
+
+      <form id="registerForm">
+        <div class="role-toggle">
+          <label>
+            <input type="radio" name="role" value="student" checked />
+            <span>🎓 I'm a Student</span>
+          </label>
+          <label>
+            <input type="radio" name="role" value="teacher" />
+            <span>👩‍🏫 I'm a Teacher</span>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="name">Full Name</label>
+            <input type="text" id="name" required placeholder="Jane Doe" />
+          </div>
+          <div class="form-group">
+            <label for="email">Email</label>
+            <input type="email" id="email" required placeholder="you@university.edu" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" required minlength="6" placeholder="At least 6 characters" />
+        </div>
+
+        <div class="form-group">
+          <label for="department">Department</label>
+          <input type="text" id="department" required placeholder="e.g. Computer Science" />
+        </div>
+
+        <!-- Student-only fields -->
+        <div id="studentFields">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="studentId">Student ID</label>
+              <input type="text" id="studentId" placeholder="e.g. 2021-CSE-045" />
+            </div>
+            <div class="form-group">
+              <label for="year">Year</label>
+              <select id="year">
+                <option value="1">1st Year</option>
+                <option value="2">2nd Year</option>
+                <option value="3">3rd Year</option>
+                <option value="4">4th Year</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="semester">Semester</label>
+            <select id="semester">
+              <option value="1">Semester 1</option>
+              <option value="2">Semester 2</option>
+              <option value="3">Semester 3</option>
+              <option value="4">Semester 4</option>
+              <option value="5">Semester 5</option>
+              <option value="6">Semester 6</option>
+              <option value="7">Semester 7</option>
+              <option value="8">Semester 8</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Teacher-only fields -->
+        <div id="teacherFields" class="hidden">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="teacherId">Teacher / Employee ID</label>
+              <input type="text" id="teacherId" placeholder="e.g. FAC-2018-011" />
+            </div>
+            <div class="form-group">
+              <label for="designation">Designation</label>
+              <input type="text" id="designation" placeholder="e.g. Assistant Professor" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="bio">Short Bio (optional)</label>
+          <textarea id="bio" rows="3" placeholder="Tell others a bit about yourself..."></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+      </form>
+
+      <div class="form-footer">
+        Already have an account? <a href="index.html">Login here</a>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/register.js"></script>
+</body>
+</html>
