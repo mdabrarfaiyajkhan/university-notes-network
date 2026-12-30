@@ -1,3 +1,4 @@
+
 import { api, requireAuth } from './api.js';
 import { renderNav } from './nav.js';
 
@@ -9,18 +10,22 @@ const studentFields = document.getElementById('studentFields');
 const teacherFields = document.getElementById('teacherFields');
 
 function showMessage(message, type = 'success') {
-  alertBox.innerHTML = `<div class="alert alert-${type}">${message}</div>`;
+  const element = document.createElement('div');
+  element.className = `alert alert-${type}`;
+  element.textContent = message;
+  alertBox.replaceChildren(element);
 }
 
 async function loadProfile() {
   try {
     const user = await api.get('/users/me');
-    localStorage.setItem('user', JSON.stringify(user)); // keep local copy fresh
+    localStorage.setItem('user', JSON.stringify(user));
 
     document.getElementById('avatarInitials').textContent = user.avatarInitials || '?';
-    document.getElementById('profileName').textContent = user.name;
+    document.getElementById('profileName').textContent = user.name || '';
+
     const badge = document.getElementById('roleBadge');
-    badge.textContent = user.role;
+    badge.textContent = user.role || '';
     badge.className = `badge badge-${user.role}`;
 
     document.getElementById('name').value = user.name || '';
@@ -31,12 +36,14 @@ async function loadProfile() {
     if (user.role === 'student') {
       studentFields.classList.remove('hidden');
       teacherFields.classList.add('hidden');
+
       document.getElementById('studentId').value = user.studentId || '';
       document.getElementById('year').value = user.year || 1;
       document.getElementById('semester').value = user.semester || 1;
     } else {
       studentFields.classList.add('hidden');
       teacherFields.classList.remove('hidden');
+
       document.getElementById('teacherId').value = user.teacherId || '';
       document.getElementById('designation').value = user.designation || '';
     }
@@ -49,6 +56,7 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
   e.preventDefault();
 
   const user = JSON.parse(localStorage.getItem('user'));
+
   const payload = {
     name: document.getElementById('name').value.trim(),
     department: document.getElementById('department').value.trim(),
@@ -67,7 +75,7 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
   try {
     const updated = await api.put('/users/me', payload);
     localStorage.setItem('user', JSON.stringify(updated));
-    showMessage('Profile updated successfully ✅', 'success');
+    showMessage('Profile updated successfully', 'success');
   } catch (err) {
     showMessage(`Failed to update profile: ${err.message}`, 'error');
   }
