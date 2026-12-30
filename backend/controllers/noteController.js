@@ -4,13 +4,50 @@ const fs = require('fs');
 const mongoose = require('mongoose');
 const Note = require('../models/Note');
 
-// Escape special regex characters supplied by users
+// Safely remove an uploaded file
+const removeUploadedFile = async (filePath) => {
+  if (!filePath) return;
+
+  await fs.promises.unlink(filePath).catch((error) => {
+    if (error.code !== 'ENOENT') {
+      console.error('File cleanup error:', error.message);
+    }
+  });
+};
+
+// Escape special regex characters
 const escapeRegex = (value) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Validate file path stays inside uploads directory
+const getSafeFilePath = (storedFileName) => {
+  if (
+    typeof storedFileName !== 'string' ||
+    !storedFileName ||
+    path.basename(storedFileName) !== storedFileName
+  ) {
+    return null;
+  }
+
+  const uploadDir = path.resolve(__dirname, '..', 'uploads');
+  const filePath = path.resolve(uploadDir, storedFileName);
+  const relativePath = path.relative(uploadDir, filePath);
+
+  if (
+    !relativePath ||
+    relativePath.startsWith('..' + path.sep) ||
+    path.isAbsolute(relativePath)
+  ) {
+    return null;
+  }
+
+  return filePath;
+};
 
 // POST /api/notes
 const uploadNote = async (req, res) => {
   let savedFilePath = null;
+  let createdNote = null;
 
   try {
     if (!req.file) {
@@ -25,6 +62,9 @@ const uploadNote = async (req, res) => {
     const { title, description, subject, department, semester } = req.body;
 
     if (!title || !subject || !department || !semester) {
+      await removeUploadedFile(savedFilePath);
+      savedFilePath = null;
+
       return res.status(400).json({
         success: false,
         message: 'Title, subject, department, and semester are required',
@@ -47,13 +87,16 @@ const uploadNote = async (req, res) => {
       cleanSemester < 1 ||
       cleanSemester > 12
     ) {
+      await removeUploadedFile(savedFilePath);
+      savedFilePath = null;
+
       return res.status(400).json({
         success: false,
         message: 'Please provide valid note information',
       });
     }
 
-    const note = await Note.create({
+    createdNote = await Note.create({
       title: cleanTitle,
       description:
         typeof description === 'string'
@@ -68,26 +111,37 @@ const uploadNote = async (req, res) => {
       fileSize: req.file.size,
     });
 
-    // Database record created successfully.
-    // Do not delete the file if a later operation fails.
+    // Keep the file because its database record now exists.
     savedFilePath = null;
 
-    const populatedNote = await note.populate(
-      'uploader',
-      'name role department avatarInitials'
-    );
+    try {
+      await createdNote.populate(
+        'uploader',
+        'name role department avatarInitials'
+      );
+    } catch (populateError) {
+      console.error('Note populate error:', populateError.message);
+    }
 
-    return res.status(201).json(populatedNote);
+    return res.status(201).json(createdNote);
   } catch (error) {
     console.error('Note upload error:', error.message);
 
-    if (savedFilePath) {
-      await fs.promises.unlink(savedFilePath).catch(() => {});
+    // Do not delete a file whose database record was created.
+    if (createdNote) {
+      return res.status(201).json(createdNote);
     }
 
-    return res.status(500).json({
+    await removeUploadedFile(savedFilePath);
+
+    return res.status(
+      error.name === 'ValidationError' ? 400 : 500
+    ).json({
       success: false,
-      message: 'Failed to upload note. Please try again.',
+      message:
+        error.name === 'ValidationError'
+          ? error.message
+          : 'Failed to upload note. Please try again.',
     });
   }
 };
@@ -115,17 +169,19 @@ const getNotes = async (req, res) => {
     }
 
     if (subject) {
-      filter.subject = new RegExp(
-        escapeRegex(String(subject).trim().slice(0, 100)),
-        'i'
-      );
+      const value = String(subject).trim().slice(0, 100);
+
+      if (value) {
+        filter.subject = new RegExp(escapeRegex(value), 'i');
+      }
     }
 
     if (department) {
-      filter.department = new RegExp(
-        escapeRegex(String(department).trim().slice(0, 100)),
-        'i'
-      );
+      const value = String(department).trim().slice(0, 100);
+
+      if (value) {
+        filter.department = new RegExp(escapeRegex(value), 'i');
+      }
     }
 
     if (semester) {
@@ -208,17 +264,17 @@ const downloadNote = async (req, res) => {
       });
     }
 
-    const uploadDir = path.resolve(__dirname, '..', 'uploads');
-    const filePath = path.resolve(uploadDir, note.storedFileName);
+    const filePath = getSafeFilePath(note.storedFileName);
 
-    // Prevent path traversal
-    if (!filePath.startsWith(uploadDir + path.sep)) {
+    if (!filePath) {
       return res.status(400).json({
         message: 'Invalid file path',
       });
     }
 
-    if (!fs.existsSync(filePath)) {
+    try {
+      await fs.promises.access(filePath);
+    } catch {
       return res.status(404).json({
         message: 'File missing from server',
       });
@@ -265,15 +321,12 @@ const deleteNote = async (req, res) => {
       });
     }
 
-    const uploadDir = path.resolve(__dirname, '..', 'uploads');
-    const filePath = path.resolve(uploadDir, note.storedFileName);
+    const filePath = getSafeFilePath(note.storedFileName);
 
     await note.deleteOne();
 
-    if (filePath.startsWith(uploadDir + path.sep)) {
-      await fs.promises.unlink(filePath).catch((error) => {
-        console.error('File cleanup error:', error.message);
-      });
+    if (filePath) {
+      await removeUploadedFile(filePath);
     }
 
     return res.json({
