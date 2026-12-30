@@ -1,3 +1,4 @@
+
 import { api, requireAuth, getStoredUser } from './api.js';
 import { renderNav } from './nav.js';
 import { renderNoteCard } from './noteCard.js';
@@ -18,16 +19,19 @@ const cancelUploadBtn = document.getElementById('cancelUploadBtn');
 const uploadForm = document.getElementById('uploadForm');
 const uploadAlert = document.getElementById('uploadAlert');
 
-// Pre-fill upload form department with the user's own department
 document.getElementById('uploadDepartment').value = user.department || '';
 
 openUploadBtn.addEventListener('click', () => {
   uploadCard.classList.remove('hidden');
   uploadCard.scrollIntoView({ behavior: 'smooth' });
 });
-cancelUploadBtn.addEventListener('click', () => uploadCard.classList.add('hidden'));
+
+cancelUploadBtn.addEventListener('click', () => {
+  uploadCard.classList.add('hidden');
+});
 
 let debounceTimer;
+
 function debouncedLoad() {
   clearTimeout(debounceTimer);
   debounceTimer = setTimeout(loadNotes, 300);
@@ -36,6 +40,7 @@ function debouncedLoad() {
 searchInput.addEventListener('input', debouncedLoad);
 filterDepartment.addEventListener('change', loadNotes);
 filterSemester.addEventListener('change', loadNotes);
+
 clearFiltersBtn.addEventListener('click', () => {
   searchInput.value = '';
   filterDepartment.value = '';
@@ -43,22 +48,36 @@ clearFiltersBtn.addEventListener('click', () => {
   loadNotes();
 });
 
-async function populateDepartmentFilter(notes) {
-  const depts = [...new Set(notes.map((n) => n.department))].sort();
+function populateDepartmentFilter(notes) {
+  const depts = [...new Set(notes.map((n) => n.department).filter(Boolean))].sort();
   const current = filterDepartment.value;
-  filterDepartment.innerHTML =
-    '<option value="">All Departments</option>' +
-    depts.map((d) => `<option value="${d}">${d}</option>`).join('');
+
+  filterDepartment.replaceChildren(new Option('All Departments', ''));
+
+  depts.forEach((department) => {
+    filterDepartment.add(new Option(department, department));
+  });
+
   filterDepartment.value = current;
 }
 
 async function loadNotes() {
-  notesGrid.innerHTML = `<div class="empty-state">Loading notes…</div>`;
+  notesGrid.textContent = 'Loading notes…';
+
   try {
     const params = new URLSearchParams();
-    if (searchInput.value.trim()) params.set('search', searchInput.value.trim());
-    if (filterDepartment.value) params.set('department', filterDepartment.value);
-    if (filterSemester.value) params.set('semester', filterSemester.value);
+
+    if (searchInput.value.trim()) {
+      params.set('search', searchInput.value.trim());
+    }
+
+    if (filterDepartment.value) {
+      params.set('department', filterDepartment.value);
+    }
+
+    if (filterSemester.value) {
+      params.set('semester', filterSemester.value);
+    }
 
     const notes = await api.get(`/notes?${params.toString()}`);
 
@@ -68,15 +87,19 @@ async function loadNotes() {
       filterDepartment.dataset.populated = 'true';
     }
 
-    if (notes.length === 0) {
-      notesGrid.innerHTML = `<div class="empty-state">No notes found. Try different filters, or be the first to share one!</div>`;
+    if (!notes.length) {
+      notesGrid.textContent =
+        'No notes found. Try different filters, or be the first to share one!';
       return;
     }
 
-    notesGrid.innerHTML = notes.map((n) => renderNoteCard(n, user._id)).join('');
+    notesGrid.innerHTML = notes
+      .map((note) => renderNoteCard(note, user._id))
+      .join('');
+
     attachDeleteHandlers();
   } catch (err) {
-    notesGrid.innerHTML = `<div class="empty-state">Failed to load notes: ${err.message}</div>`;
+    notesGrid.textContent = `Failed to load notes: ${err.message}`;
   }
 }
 
@@ -84,6 +107,7 @@ function attachDeleteHandlers() {
   document.querySelectorAll('[data-delete-id]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       if (!confirm('Delete this note? This cannot be undone.')) return;
+
       try {
         await api.delete(`/notes/${btn.dataset.deleteId}`);
         loadNotes();
@@ -96,15 +120,20 @@ function attachDeleteHandlers() {
 
 uploadForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  uploadAlert.innerHTML = '';
+  uploadAlert.replaceChildren();
 
   const fileInput = document.getElementById('file');
+
   if (!fileInput.files[0]) {
-    uploadAlert.innerHTML = `<div class="alert alert-error">Please choose a file</div>`;
+    const message = document.createElement('div');
+    message.className = 'alert alert-error';
+    message.textContent = 'Please choose a file';
+    uploadAlert.appendChild(message);
     return;
   }
 
   const formData = new FormData();
+
   formData.append('title', document.getElementById('title').value.trim());
   formData.append('subject', document.getElementById('subject').value.trim());
   formData.append('department', document.getElementById('uploadDepartment').value.trim());
@@ -123,7 +152,10 @@ uploadForm.addEventListener('submit', async (e) => {
     uploadCard.classList.add('hidden');
     loadNotes();
   } catch (err) {
-    uploadAlert.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+    const message = document.createElement('div');
+    message.className = 'alert alert-error';
+    message.textContent = err.message;
+    uploadAlert.appendChild(message);
   } finally {
     submitBtn.disabled = false;
     submitBtn.textContent = 'Upload Note';
