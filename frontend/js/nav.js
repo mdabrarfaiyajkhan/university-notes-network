@@ -1,8 +1,10 @@
+
 import { getStoredUser, logout } from './api.js';
 
 export function renderNav(activePage) {
   const user = getStoredUser();
   const navContainer = document.getElementById('navbar');
+
   if (!navContainer) return;
 
   const loggedInLinks = `
@@ -12,7 +14,7 @@ export function renderNav(activePage) {
       <a href="profile.html" class="${activePage === 'profile' ? 'active' : ''}">My Profile</a>
     </div>
     <div class="nav-user">
-      <span>👋 ${user ? user.name.split(' ')[0] : ''}</span>
+      <span id="navUserName">👋 </span>
       <button class="btn btn-outline" id="logoutBtn">Logout</button>
     </div>
   `;
@@ -32,6 +34,18 @@ export function renderNav(activePage) {
     </div>
   `;
 
+  if (user) {
+    const nameElement = document.getElementById('navUserName');
+    const firstName = String(user.name || '').trim().split(/\s+/)[0];
+
+    if (nameElement) {
+      nameElement.textContent = firstName;
+    }
+  }
+
   const logoutBtn = document.getElementById('logoutBtn');
-  if (logoutBtn) logoutBtn.addEventListener('click', logout);
+
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', logout);
+  }
 }
