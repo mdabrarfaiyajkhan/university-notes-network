@@ -1,6 +1,4 @@
-// Base URL for the backend API.
-// Since the backend serves this frontend directly (see server.js), a relative
-// path works whether you're on localhost or a deployed domain.
+
 export const API_BASE = '/api';
 
 export function getToken() {
@@ -9,7 +7,15 @@ export function getToken() {
 
 export function getStoredUser() {
   const raw = localStorage.getItem('user');
-  return raw ? JSON.parse(raw) : null;
+
+  if (!raw) return null;
+
+  try {
+    return JSON.parse(raw);
+  } catch {
+    localStorage.removeItem('user');
+    return null;
+  }
 }
 
 export function saveSession(token, user) {
@@ -27,14 +33,12 @@ export function logout() {
   window.location.href = 'index.html';
 }
 
-// Redirect to login if there's no token. Call at the top of protected pages.
 export function requireAuth() {
   if (!getToken()) {
     window.location.href = 'index.html';
   }
 }
 
-// Redirect away from login/register pages if already logged in.
 export function redirectIfLoggedIn() {
   if (getToken()) {
     window.location.href = 'dashboard.html';
@@ -44,25 +48,43 @@ export function redirectIfLoggedIn() {
 async function request(path, { method = 'GET', body, isForm = false } = {}) {
   const headers = {};
   const token = getToken();
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  if (!isForm && body) headers['Content-Type'] = 'application/json';
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers,
-    body: isForm ? body : body ? JSON.stringify(body) : undefined,
-  });
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
 
-  let data;
+  if (!isForm && body) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  let response;
+
   try {
-    data = await res.json();
-  } catch (e) {
-    data = {};
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: isForm ? body : body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error('Unable to connect to the server. Please try again.');
   }
 
-  if (!res.ok) {
-    throw new Error(data.message || 'Something went wrong. Please try again.');
+  let data = {};
+
+  try {
+    data = await response.json();
+  } catch {
+    // Response may not contain JSON.
   }
+
+  if (!response.ok) {
+    throw new Error(
+      typeof data.message === 'string'
+        ? data.message
+        : 'Something went wrong. Please try again.'
+    );
+  }
+
   return data;
 }
 
@@ -71,9 +93,10 @@ export const api = {
   post: (path, body) => request(path, { method: 'POST', body }),
   put: (path, body) => request(path, { method: 'PUT', body }),
   delete: (path) => request(path, { method: 'DELETE' }),
-  postForm: (path, formData) => request(path, { method: 'POST', body: formData, isForm: true }),
+  postForm: (path, formData) =>
+    request(path, { method: 'POST', body: formData, isForm: true }),
 };
 
 export function downloadUrl(noteId) {
-  return `${API_BASE}/notes/${noteId}/download`;
+  return `${API_BASE}/notes/${encodeURIComponent(noteId)}/download`;
 }
