@@ -1,3 +1,4 @@
+
 import { api, saveSession, redirectIfLoggedIn } from './api.js';
 import { renderNav } from './nav.js';
 
@@ -8,12 +9,15 @@ const form = document.getElementById('loginForm');
 const alertBox = document.getElementById('alertBox');
 
 function showError(message) {
-  alertBox.innerHTML = `<div class="alert alert-error">${message}</div>`;
+  const element = document.createElement('div');
+  element.className = 'alert alert-error';
+  element.textContent = message;
+  alertBox.replaceChildren(element);
 }
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
-  alertBox.innerHTML = '';
+  alertBox.replaceChildren();
 
   const email = document.getElementById('email').value.trim();
   const password = document.getElementById('password').value;
