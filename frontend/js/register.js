@@ -1,3 +1,4 @@
+
 import { api, saveSession, redirectIfLoggedIn } from './api.js';
 import { renderNav } from './nav.js';
 
@@ -11,7 +12,8 @@ const teacherFields = document.getElementById('teacherFields');
 const roleRadios = document.querySelectorAll('input[name="role"]');
 
 function toggleRoleFields() {
-  const selected = document.querySelector('input[name="role"]:checked').value;
+  const selected = document.querySelector('input[name="role"]:checked')?.value;
+
   if (selected === 'student') {
     studentFields.classList.remove('hidden');
     teacherFields.classList.add('hidden');
@@ -21,17 +23,27 @@ function toggleRoleFields() {
   }
 }
 
-roleRadios.forEach((radio) => radio.addEventListener('change', toggleRoleFields));
+roleRadios.forEach((radio) => {
+  radio.addEventListener('change', toggleRoleFields);
+});
 
 function showError(message) {
-  alertBox.innerHTML = `<div class="alert alert-error">${message}</div>`;
+  const element = document.createElement('div');
+  element.className = 'alert alert-error';
+  element.textContent = message;
+  alertBox.replaceChildren(element);
 }
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
-  alertBox.innerHTML = '';
+  alertBox.replaceChildren();
 
-  const role = document.querySelector('input[name="role"]:checked').value;
+  const role = document.querySelector('input[name="role"]:checked')?.value;
+
+  if (!role) {
+    showError('Please select your account type.');
+    return;
+  }
 
   const payload = {
     name: document.getElementById('name').value.trim(),
@@ -59,3 +71,5 @@ form.addEventListener('submit', async (e) => {
     showError(err.message);
   }
 });
+
+toggleRoleFields();
