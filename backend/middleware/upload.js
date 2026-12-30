@@ -61,7 +61,9 @@ const fileFilter = (req, file, cb) => {
   const allowedMimes = allowedTypes[ext];
 
   if (!allowedMimes || !allowedMimes.includes(file.mimetype)) {
-    const error = new Error('Unsupported file type.');
+    const error = new Error(
+      'Unsupported file type. Allowed: PDF, DOC, DOCX, PPT, PPTX, TXT, JPG and PNG.'
+    );
     error.status = 400;
     return cb(error);
   }
@@ -106,7 +108,7 @@ const multerUpload = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 10 * 1024 * 1024,
+    fileSize: 50 * 1024 * 1024,
     files: 1,
   },
 });
@@ -127,14 +129,17 @@ const upload = {
             await removeFile(req.file.path);
           }
 
-          return res.status(error.status || 400).json({
+          const isFileTooLarge = error.code === 'LIMIT_FILE_SIZE';
+
+          return res.status(
+            isFileTooLarge ? 413 : (error.status || 400)
+          ).json({
             success: false,
-            message:
-              error.code === 'LIMIT_FILE_SIZE'
-                ? 'File size cannot exceed 10 MB'
-                : error.code === 'LIMIT_FILE_COUNT'
-                  ? 'Only one file can be uploaded'
-                  : error.message || 'File upload failed',
+            message: isFileTooLarge
+              ? 'File size cannot exceed 50 MB'
+              : error.code === 'LIMIT_FILE_COUNT'
+                ? 'Only one file can be uploaded'
+                : error.message || 'File upload failed',
           });
         }
 
