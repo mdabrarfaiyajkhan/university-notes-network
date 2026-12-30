@@ -8,7 +8,7 @@ const Note = require('../models/Note');
 const escapeRegex = (value) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// @route POST /api/notes
+// POST /api/notes
 const uploadNote = async (req, res) => {
   let savedFilePath = null;
 
@@ -39,7 +39,9 @@ const uploadNote = async (req, res) => {
     if (
       cleanTitle.length < 2 ||
       cleanTitle.length > 150 ||
+      cleanSubject.length < 1 ||
       cleanSubject.length > 100 ||
+      cleanDepartment.length < 1 ||
       cleanDepartment.length > 100 ||
       !Number.isInteger(cleanSemester) ||
       cleanSemester < 1 ||
@@ -51,30 +53,7 @@ const uploadNote = async (req, res) => {
       });
     }
 
-    const note = await Note.create({ 
-      const note = await Note.create({
-  title: cleanTitle,
-  description:
-    typeof description === 'string'
-      ? description.trim().slice(0, 2000)
-      : '',
-  subject: cleanSubject,
-  department: cleanDepartment,
-  semester: cleanSemester,
-  uploader: req.user._id,
-  fileName: path.basename(req.file.originalname),
-  storedFileName: req.file.filename,
-  fileSize: req.file.size,
-});
-
-savedFilePath = null;
-
-const populatedNote = await note.populate(
-  'uploader',
-  'name role department avatarInitials'
-);
-
-res.status(201).json(populatedNote);
+    const note = await Note.create({
       title: cleanTitle,
       description:
         typeof description === 'string'
@@ -89,36 +68,40 @@ res.status(201).json(populatedNote);
       fileSize: req.file.size,
     });
 
+    // Database record created successfully.
+    // Do not delete the file if a later operation fails.
+    savedFilePath = null;
+
     const populatedNote = await note.populate(
       'uploader',
       'name role department avatarInitials'
     );
 
-    res.status(201).json(populatedNote);
-
+    return res.status(201).json(populatedNote);
   } catch (error) {
     console.error('Note upload error:', error.message);
 
-    // Remove uploaded file if database operation fails
     if (savedFilePath) {
       await fs.promises.unlink(savedFilePath).catch(() => {});
     }
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: 'Failed to upload note. Please try again.',
     });
   }
 };
 
-// @route GET /api/notes
+// GET /api/notes
 const getNotes = async (req, res) => {
   try {
     const { search, subject, department, semester } = req.query;
     const filter = {};
 
     if (search) {
-      const safeSearch = escapeRegex(String(search).trim().slice(0, 100));
+      const safeSearch = escapeRegex(
+        String(search).trim().slice(0, 100)
+      );
 
       if (safeSearch) {
         const regex = new RegExp(safeSearch, 'i');
@@ -167,23 +150,24 @@ const getNotes = async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(100);
 
-    res.json(notes);
-
+    return res.json(notes);
   } catch (error) {
     console.error('Fetch notes error:', error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: 'Failed to fetch notes',
     });
   }
 };
 
-// @route GET /api/notes/:id
+// GET /api/notes/:id
 const getNoteById = async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
-      return res.status(400).json({ message: 'Invalid note ID' });
+      return res.status(400).json({
+        message: 'Invalid note ID',
+      });
     }
 
     const note = await Note.findById(req.params.id).populate(
@@ -192,28 +176,36 @@ const getNoteById = async (req, res) => {
     );
 
     if (!note) {
-      return res.status(404).json({ message: 'Note not found' });
+      return res.status(404).json({
+        message: 'Note not found',
+      });
     }
 
-    res.json(note);
-
+    return res.json(note);
   } catch (error) {
     console.error('Get note error:', error.message);
-    res.status(500).json({ message: 'Failed to fetch note' });
+
+    return res.status(500).json({
+      message: 'Failed to fetch note',
+    });
   }
 };
 
-// @route GET /api/notes/:id/download
+// GET /api/notes/:id/download
 const downloadNote = async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
-      return res.status(400).json({ message: 'Invalid note ID' });
+      return res.status(400).json({
+        message: 'Invalid note ID',
+      });
     }
 
     const note = await Note.findById(req.params.id);
 
     if (!note) {
-      return res.status(404).json({ message: 'Note not found' });
+      return res.status(404).json({
+        message: 'Note not found',
+      });
     }
 
     const uploadDir = path.resolve(__dirname, '..', 'uploads');
@@ -221,7 +213,9 @@ const downloadNote = async (req, res) => {
 
     // Prevent path traversal
     if (!filePath.startsWith(uploadDir + path.sep)) {
-      return res.status(400).json({ message: 'Invalid file path' });
+      return res.status(400).json({
+        message: 'Invalid file path',
+      });
     }
 
     if (!fs.existsSync(filePath)) {
@@ -233,25 +227,31 @@ const downloadNote = async (req, res) => {
     note.downloadCount += 1;
     await note.save();
 
-    res.download(filePath, note.fileName);
-
+    return res.download(filePath, note.fileName);
   } catch (error) {
     console.error('Download error:', error.message);
-    res.status(500).json({ message: 'Failed to download note' });
+
+    return res.status(500).json({
+      message: 'Failed to download note',
+    });
   }
 };
 
-// @route DELETE /api/notes/:id
+// DELETE /api/notes/:id
 const deleteNote = async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
-      return res.status(400).json({ message: 'Invalid note ID' });
+      return res.status(400).json({
+        message: 'Invalid note ID',
+      });
     }
 
     const note = await Note.findById(req.params.id);
 
     if (!note) {
-      return res.status(404).json({ message: 'Note not found' });
+      return res.status(404).json({
+        message: 'Note not found',
+      });
     }
 
     const isOwner =
@@ -276,11 +276,15 @@ const deleteNote = async (req, res) => {
       });
     }
 
-    res.json({ message: 'Note deleted successfully' });
-
+    return res.json({
+      message: 'Note deleted successfully',
+    });
   } catch (error) {
     console.error('Delete note error:', error.message);
-    res.status(500).json({ message: 'Failed to delete note' });
+
+    return res.status(500).json({
+      message: 'Failed to delete note',
+    });
   }
 };
 
