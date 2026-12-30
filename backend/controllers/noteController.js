@@ -51,7 +51,30 @@ const uploadNote = async (req, res) => {
       });
     }
 
-    const note = await Note.create({
+    const note = await Note.create({ 
+      const note = await Note.create({
+  title: cleanTitle,
+  description:
+    typeof description === 'string'
+      ? description.trim().slice(0, 2000)
+      : '',
+  subject: cleanSubject,
+  department: cleanDepartment,
+  semester: cleanSemester,
+  uploader: req.user._id,
+  fileName: path.basename(req.file.originalname),
+  storedFileName: req.file.filename,
+  fileSize: req.file.size,
+});
+
+savedFilePath = null;
+
+const populatedNote = await note.populate(
+  'uploader',
+  'name role department avatarInitials'
+);
+
+res.status(201).json(populatedNote);
       title: cleanTitle,
       description:
         typeof description === 'string'
