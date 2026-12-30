@@ -3,8 +3,13 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const FileType = require('file-type');
 const { TextDecoder } = require('util');
+
+// file-type v22 is ESM, so use dynamic import in CommonJS.
+const getFileTypeFromFile = async (filePath) => {
+  const { fileTypeFromFile } = await import('file-type');
+  return fileTypeFromFile(filePath);
+};
 
 const uploadDir = path.join(__dirname, '..', 'uploads');
 
@@ -12,7 +17,6 @@ if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-// Allowed extensions and MIME types
 const allowedTypes = {
   '.pdf': ['application/pdf'],
   '.doc': ['application/msword'],
@@ -29,7 +33,6 @@ const allowedTypes = {
   '.png': ['image/png'],
 };
 
-// Expected file signatures
 const expectedSignatures = {
   '.pdf': ['application/pdf'],
   '.doc': ['application/x-cfb'],
@@ -41,7 +44,6 @@ const expectedSignatures = {
   '.png': ['image/png'],
 };
 
-// Storage configuration
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     cb(null, uploadDir);
@@ -50,12 +52,10 @@ const storage = multer.diskStorage({
   filename: (req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     const uniqueName = `note-${crypto.randomUUID()}${ext}`;
-
     cb(null, uniqueName);
   },
 });
 
-// Initial extension and MIME validation
 const fileFilter = (req, file, cb) => {
   const ext = path.extname(file.originalname).toLowerCase();
   const allowedMimes = allowedTypes[ext];
@@ -69,11 +69,10 @@ const fileFilter = (req, file, cb) => {
   cb(null, true);
 };
 
-// Validate actual file content
 const validateFileContent = async (file) => {
   const ext = path.extname(file.originalname).toLowerCase();
 
-  // Plain text files do not have a standard file signature.
+  // Validate plain text files as UTF-8.
   if (ext === '.txt') {
     const content = await fs.promises.readFile(file.path);
 
@@ -89,7 +88,7 @@ const validateFileContent = async (file) => {
     }
   }
 
-  const detectedType = await FileType.fromFile(file.path);
+  const detectedType = await getFileTypeFromFile(file.path);
 
   if (!detectedType) {
     return false;
@@ -103,7 +102,6 @@ const validateFileContent = async (file) => {
   );
 };
 
-// Multer configuration
 const multerUpload = multer({
   storage,
   fileFilter,
@@ -113,14 +111,11 @@ const multerUpload = multer({
   },
 });
 
-// Cleanup helper
 const removeFile = async (filePath) => {
   if (!filePath) return;
-
   await fs.promises.unlink(filePath).catch(() => {});
 };
 
-// Export upload middleware
 const upload = {
   single: (fieldName) => {
     const singleUpload = multerUpload.single(fieldName);
@@ -155,7 +150,8 @@ const upload = {
 
             return res.status(400).json({
               success: false,
-              message: 'File content does not match the selected file type.',
+              message:
+                'File content does not match the selected file type.',
             });
           }
 
