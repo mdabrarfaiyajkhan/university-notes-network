@@ -1,19 +1,12 @@
+
 const multer = require('multer');
 const path = require('path');
-const fs = require('fs');
-const crypto = require('crypto');
 const { TextDecoder } = require('util');
 
-const getFileTypeFromFile = async (filePath) => {
-  const { fileTypeFromFile } = await import('file-type');
-  return fileTypeFromFile(filePath);
+const getFileTypeFromBuffer = async (buffer) => {
+  const { fileTypeFromBuffer } = await import('file-type');
+  return fileTypeFromBuffer(buffer);
 };
-
-const uploadDir = path.join(__dirname, '..', 'uploads');
-
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
 
 const allowedTypes = {
   '.pdf': ['application/pdf'],
@@ -38,14 +31,7 @@ const expectedSignatures = {
   '.png': ['image/png'],
 };
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadDir),
-
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    cb(null, `note-${crypto.randomUUID()}${ext}`);
-  },
-});
+const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
   const ext = path.extname(file.originalname).toLowerCase();
@@ -54,6 +40,7 @@ const fileFilter = (req, file, cb) => {
     const error = new Error(
       'Unsupported file type. Allowed: PDF, DOC, DOCX, PPT, PPTX, TXT, JPG and PNG.'
     );
+
     error.status = 400;
     return cb(error);
   }
@@ -65,19 +52,17 @@ const validateFileContent = async (file) => {
   const ext = path.extname(file.originalname).toLowerCase();
 
   if (ext === '.txt') {
-    const content = await fs.promises.readFile(file.path);
-
-    if (content.includes(0)) return false;
+    if (file.buffer.includes(0)) return false;
 
     try {
-      new TextDecoder('utf-8', { fatal: true }).decode(content);
+      new TextDecoder('utf-8', { fatal: true }).decode(file.buffer);
       return true;
     } catch {
       return false;
     }
   }
 
-  const detectedType = await getFileTypeFromFile(file.path);
+  const detectedType = await getFileTypeFromBuffer(file.buffer);
 
   return (
     detectedType &&
@@ -93,12 +78,6 @@ const multerUpload = multer({
     files: 1,
   },
 });
-
-const removeFile = async (filePath) => {
-  if (filePath) {
-    await fs.promises.unlink(filePath).catch(() => {});
-  }
-};
 
 const upload = {
   single: (fieldName) => {
@@ -125,8 +104,6 @@ const upload = {
           const isValid = await validateFileContent(req.file);
 
           if (!isValid) {
-            await removeFile(req.file.path);
-
             return res.status(400).json({
               success: false,
               message: 'File content does not match the selected file type.',
@@ -135,8 +112,10 @@ const upload = {
 
           return next();
         } catch (validationError) {
-          await removeFile(req.file.path);
-          console.error('File validation error:', validationError.message);
+          console.error(
+            'File validation error:',
+            validationError.message
+          );
 
           return res.status(400).json({
             success: false,

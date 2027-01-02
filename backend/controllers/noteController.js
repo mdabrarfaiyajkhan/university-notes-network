@@ -1,52 +1,19 @@
 
 const path = require('path');
-const fs = require('fs');
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Note = require('../models/Note');
+const supabase = require('../config/supabase');
 
-// Safely remove an uploaded file
-const removeUploadedFile = async (filePath) => {
-  if (!filePath) return;
-
-  await fs.promises.unlink(filePath).catch((error) => {
-    if (error.code !== 'ENOENT') {
-      console.error('File cleanup error:', error.message);
-    }
-  });
-};
+const BUCKET_NAME = 'notes';
 
 // Escape special regex characters
 const escapeRegex = (value) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Validate file path stays inside uploads directory
-const getSafeFilePath = (storedFileName) => {
-  if (
-    typeof storedFileName !== 'string' ||
-    !storedFileName ||
-    path.basename(storedFileName) !== storedFileName
-  ) {
-    return null;
-  }
-
-  const uploadDir = path.resolve(__dirname, '..', 'uploads');
-  const filePath = path.resolve(uploadDir, storedFileName);
-  const relativePath = path.relative(uploadDir, filePath);
-
-  if (
-    !relativePath ||
-    relativePath.startsWith('..' + path.sep) ||
-    path.isAbsolute(relativePath)
-  ) {
-    return null;
-  }
-
-  return filePath;
-};
-
 // POST /api/notes
 const uploadNote = async (req, res) => {
-  let savedFilePath = null;
+  let storedFileName = null;
   let createdNote = null;
 
   try {
@@ -57,14 +24,9 @@ const uploadNote = async (req, res) => {
       });
     }
 
-    savedFilePath = req.file.path;
-
     const { title, description, subject, department, semester } = req.body;
 
     if (!title || !subject || !department || !semester) {
-      await removeUploadedFile(savedFilePath);
-      savedFilePath = null;
-
       return res.status(400).json({
         success: false,
         message: 'Title, subject, department, and semester are required',
@@ -87,12 +49,32 @@ const uploadNote = async (req, res) => {
       cleanSemester < 1 ||
       cleanSemester > 12
     ) {
-      await removeUploadedFile(savedFilePath);
-      savedFilePath = null;
-
       return res.status(400).json({
         success: false,
         message: 'Please provide valid note information',
+      });
+    }
+
+    const originalFileName = path.basename(req.file.originalname);
+    const extension = path.extname(originalFileName).toLowerCase();
+
+    storedFileName = `notes/${crypto.randomUUID()}${extension}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from(BUCKET_NAME)
+      .upload(storedFileName, req.file.buffer, {
+        contentType: req.file.mimetype,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error('Supabase upload error:', uploadError.message);
+
+      storedFileName = null;
+
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to upload file to storage',
       });
     }
 
@@ -106,13 +88,10 @@ const uploadNote = async (req, res) => {
       department: cleanDepartment,
       semester: cleanSemester,
       uploader: req.user._id,
-      fileName: path.basename(req.file.originalname),
-      storedFileName: req.file.filename,
+      fileName: originalFileName,
+      storedFileName,
       fileSize: req.file.size,
     });
-
-    // Keep the file because its database record now exists.
-    savedFilePath = null;
 
     try {
       await createdNote.populate(
@@ -124,15 +103,22 @@ const uploadNote = async (req, res) => {
     }
 
     return res.status(201).json(createdNote);
+
   } catch (error) {
     console.error('Note upload error:', error.message);
 
-    // Do not delete a file whose database record was created.
     if (createdNote) {
       return res.status(201).json(createdNote);
     }
 
-    await removeUploadedFile(savedFilePath);
+    if (storedFileName) {
+      await supabase.storage
+        .from(BUCKET_NAME)
+        .remove([storedFileName])
+        .catch((cleanupError) => {
+          console.error('Storage cleanup error:', cleanupError.message);
+        });
+    }
 
     return res.status(
       error.name === 'ValidationError' ? 400 : 500
@@ -207,6 +193,7 @@ const getNotes = async (req, res) => {
       .limit(100);
 
     return res.json(notes);
+
   } catch (error) {
     console.error('Fetch notes error:', error.message);
 
@@ -238,6 +225,7 @@ const getNoteById = async (req, res) => {
     }
 
     return res.json(note);
+
   } catch (error) {
     console.error('Get note error:', error.message);
 
@@ -264,26 +252,27 @@ const downloadNote = async (req, res) => {
       });
     }
 
-    const filePath = getSafeFilePath(note.storedFileName);
+    const { data, error } = await supabase.storage
+      .from(BUCKET_NAME)
+      .download(note.storedFileName);
 
-    if (!filePath) {
-      return res.status(400).json({
-        message: 'Invalid file path',
-      });
-    }
+    if (error || !data) {
+      console.error('Supabase download error:', error?.message);
 
-    try {
-      await fs.promises.access(filePath);
-    } catch {
       return res.status(404).json({
-        message: 'File missing from server',
+        message: 'File not found in storage',
       });
     }
+
+    const fileBuffer = Buffer.from(await data.arrayBuffer());
 
     note.downloadCount += 1;
     await note.save();
 
-    return res.download(filePath, note.fileName);
+    return res
+      .attachment(note.fileName)
+      .send(fileBuffer);
+
   } catch (error) {
     console.error('Download error:', error.message);
 
@@ -321,17 +310,24 @@ const deleteNote = async (req, res) => {
       });
     }
 
-    const filePath = getSafeFilePath(note.storedFileName);
+    const { error } = await supabase.storage
+      .from(BUCKET_NAME)
+      .remove([note.storedFileName]);
+
+    if (error) {
+      console.error('Supabase delete error:', error.message);
+
+      return res.status(500).json({
+        message: 'Failed to delete file from storage',
+      });
+    }
 
     await note.deleteOne();
-
-    if (filePath) {
-      await removeUploadedFile(filePath);
-    }
 
     return res.json({
       message: 'Note deleted successfully',
     });
+
   } catch (error) {
     console.error('Delete note error:', error.message);
 
